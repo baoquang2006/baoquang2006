@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Game 2048 Hiện Đại</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@700&display=swap');
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #f3d4c4, #f8c0a8);
+            color: #5d4037;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        h1 {
+            font-size: 5rem;
+            font-weight: 700;
+            color: #8c5e4a;
+            text-shadow: 2px 2px 5px rgba(0, 0, 0, 0.1);
+            margin-bottom: 10px;
+        }
+
+        #score-container {
+            width: 450px;
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 25px;
+        }
+
+        .score-box {
+            background-color: #bbada0;
+            color: #f9f6f2;
+            padding: 15px 30px;
+            border-radius: 10px;
+            text-align: center;
+            font-size: 1.25rem;
+            font-weight: bold;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            flex-grow: 1;
+            margin: 0 5px;
+        }
+
+        #board {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: repeat(4, 1fr);
+            gap: 15px;
+            width: 450px;
+            height: 450px;
+            background-color: #bbada0;
+            padding: 15px;
+            border-radius: 12px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+        }
+
+        .tile {
+            background-color: #cdc1b4;
+            border-radius: 8px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: #776e65;
+            transition: all 0.2s ease-in-out;
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Tùy chỉnh màu sắc cho từng ô số */
+        .tile-2 { background-color: #eee4da; }
+        .tile-4 { background-color: #ede0c8; }
+        .tile-8 { background-color: #f2b179; color: #f9f6f2; }
+        .tile-16 { background-color: #f59563; color: #f9f6f2; }
+        .tile-32 { background-color: #f67c5f; color: #f9f6f2; }
+        .tile-64 { background-color: #f65e3b; color: #f9f6f2; }
+        .tile-128 { background-color: #edcf72; color: #f9f6f2; font-size: 2rem; }
+        .tile-256 { background-color: #edcc61; color: #f9f6f2; font-size: 2rem; }
+        .tile-512 { background-color: #edc850; color: #f9f6f2; font-size: 2rem; }
+        .tile-1024 { background-color: #edc53f; color: #f9f6f2; font-size: 1.5rem; }
+        .tile-2048 { background-color: #edc22e; color: #f9f6f2; font-size: 1.5rem; }
+
+        .game-status {
+            margin-top: 30px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        /* Style cho trạng thái thất bại */
+        .game-status.fail {
+            color: #d80000;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        .new-game-btn {
+            background-color: #8f7a66;
+            color: #f9f6f2;
+            padding: 15px 30px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.25rem;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 20px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            transition: all 0.2s ease;
+        }
+
+        .new-game-btn:hover {
+            background-color: #7b6a5b;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 8px rgba(0, 0, 0, 0.15);
+        }
+    </style>
+</head>
+<body>
+
+    <h1>2048</h1>
+
+    <div id="score-container">
+        <div class="score-box">
+            Điểm:<br><span id="score">0</span>
+        </div>
+        <div class="score-box">
+            Điểm Cao:<br><span id="high-score">0</span>
+        </div>
+    </div>
+
+    <div id="board">
+    </div>
+
+    <div id="game-status" class="game-status">Sử dụng phím mũi tên để chơi!</div>
+    <button class="new-game-btn" onclick="newGame()">Chơi Lại</button>
+
+    <script>
+        let board;
+        let score = 0;
+        let rows = 4;
+        let cols = 4;
+        let isGameOver = false;
+
+        window.onload = function() {
+            loadHighScore();
+            newGame();
+        }
+
+        function loadHighScore() {
+            const high = localStorage.getItem('2048-high-score');
+            if (high) {
+                document.getElementById('high-score').textContent = high;
+            }
+        }
+
+        function newGame() {
+            board = [
+                [0, 0, 0, 0],
+                [0, 0, 0, 0],
+                [0, 0, 0, 0],
+                [0, 0, 0, 0]
+            ];
+            score = 0;
+            isGameOver = false;
+            document.getElementById('score').textContent = 0;
+            const statusElement = document.getElementById('game-status');
+            statusElement.textContent = 'Sử dụng phím mũi tên để chơi!';
+            statusElement.classList.remove('fail'); 
+
+            const boardElement = document.getElementById('board');
+            boardElement.innerHTML = '';
+
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    let tile = document.createElement("div");
+                    tile.id = r.toString() + "-" + c.toString();
+                    tile.classList.add("tile");
+                    boardElement.append(tile);
+                    setTile(r, c, 0);
+                }
+            }
+
+            setTwo();
+            setTwo(); 
+        }
+
+        function setTile(r, c, num) {
+            const tile = document.getElementById(r.toString() + "-" + c.toString());
+            tile.textContent = num > 0 ? num : "";
+            tile.className = "tile"; 
+
+            if (num > 0) {
+                tile.classList.add(`tile-${num}`);
+            }
+        }
+
+        function hasEmptyTile() {
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    if (board[r][c] === 0) return true;
+                }
+            }
+            return false;
+        }
+
+        function setTwo() {
+            if (!hasEmptyTile()) {
+                return;
+            }
+
+            let found = false;
+            while (!found) {
+                let r = Math.floor(Math.random() * rows);
+                let c = Math.floor(Math.random() * cols);
+
+                if (board[r][c] === 0) {
+                    board[r][c] = 2;
+                    setTile(r, c, 2);
+                    found = true;
+                }
+            }
+        }
+
+        // --- XỬ LÝ LOGIC CHÍNH CỦA GAME (Trượt) ---
+
+        document.addEventListener('keyup', (e) => {
+            if (isGameOver) return;
+
+            let moved = false;
+            if (e.code === "ArrowLeft") {
+                moved = slideLeft();
+            } else if (e.code === "ArrowRight") {
+                moved = slideRight();
+            } else if (e.code === "ArrowUp") {
+                moved = slideUp();
+            } else if (e.code === "ArrowDown") {
+                moved = slideDown();
+            }
+
+            if (moved) {
+                updateBoard();
+                if (!checkGameOver()) {
+                     setTimeout(() => setTwo(), 200); 
+                } else {
+                    gameOver();
+                }
+            } else if (checkGameOver()) {
+                gameOver();
+            }
+        });
+
+        function filterZero(row) {
+            return row.filter(num => num !== 0);
+        }
+
+        function combine(row) {
+            for (let i = 0; i < row.length - 1; i++) {
+                if (row[i] === row[i + 1]) {
+                    row[i] *= 2;
+                    score += row[i];
+                    row[i + 1] = 0;
+                }
+            }
+            return filterZero(row);  
+        }
+
+        function slide(row) {
+            row = filterZero(row); 
+            row = combine(row);    
+            
+            while (row.length < cols) {
+                row.push(0);
+            }
+            return row;
+        }
+
+        function slideLeft() {
+            let moved = false;
+            for (let r = 0; r < rows; r++) {
+                let originalRow = [...board[r]];
+                let row = board[r];
+                let newRow = slide(row);
+                board[r] = newRow;
+                
+                if (originalRow.join(',') !== newRow.join(',')) {
+                    moved = true;
+                }
+            }
+            return moved;
+        }
+
+        function slideRight() {
+            let moved = false;
+            for (let r = 0; r < rows; r++) {
+                let originalRow = [...board[r]];
+                let row = board[r];
+                row.reverse(); 
+                row = slide(row);
+                row.reverse(); 
+                board[r] = row;
+
+                if (originalRow.join(',') !== row.join(',')) {
+                    moved = true;
+                }
+            }
+            return moved;
+        }
+
+        function slideUp() {
+            let moved = false;
+            for (let c = 0; c < cols; c++) {
+                let originalCol = [];
+                let col = [];
+                for (let r = 0; r < rows; r++) {
+                    col.push(board[r][c]);
+                    originalCol.push(board[r][c]);
+                }
+                
+                let newCol = slide(col);
+                
+                for (let r = 0; r < rows; r++) {
+                    board[r][c] = newCol[r];
+                }
+
+                if (originalCol.join(',') !== newCol.join(',')) {
+                    moved = true;
+                }
+            }
+            return moved;
+        }
+
+        function slideDown() {
+            let moved = false;
+            for (let c = 0; c < cols; c++) {
+                let originalCol = [];
+                let col = [];
+                for (let r = 0; r < rows; r++) {
+                    col.push(board[r][c]);
+                    originalCol.push(board[r][c]);
+                }
+
+                col.reverse(); 
+                col = slide(col);
+                col.reverse();
+
+                for (let r = 0; r < rows; r++) {
+                    board[r][c] = col[r];
+                }
+
+                 if (originalCol.join(',') !== col.join(',')) {
+                    moved = true;
+                }
+            }
+            return moved;
+        }
+
+
+        // --- CÁC HÀM HỖ TRỢ & TRẠNG THÁI GAME ---
+
+        function updateBoard() {
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    setTile(r, c, board[r][c]);
+                }
+            }
+            document.getElementById('score').textContent = score;
+
+            let highScore = parseInt(localStorage.getItem('2048-high-score') || '0');
+            if (score > highScore) {
+                localStorage.setItem('2048-high-score', score);
+                document.getElementById('high-score').textContent = score;
+            }
+        }
+
+        function canMove() {
+            if (hasEmptyTile()) {
+                return true;
+            }
+
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const current = board[r][c];
+                    if (c < cols - 1 && current === board[r][c + 1]) {
+                        return true;
+                    }
+                    if (r < rows - 1 && current === board[r + 1][c]) {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        function checkGameOver() {
+            return !canMove();
+        }
+
+        function gameOver() {
+            isGameOver = true;
+            const statusElement = document.getElementById('game-status');
+            
+            // Cập nhật trạng thái thua theo yêu cầu
+            statusElement.textContent = 'Bạn đã thua';
+            statusElement.classList.add('fail'); 
+        }
+    </script>
+</body>
+</html>
